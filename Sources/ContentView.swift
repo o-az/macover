@@ -1,0 +1,190 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import AppKit
+
+struct MainView: View {
+    @ObservedObject var store: MappingStore
+    @ObservedObject var manager: IconManager
+    @AppStorage("autoReapply") private var autoReapply = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Header
+            HStack {
+                Image(systemName: "paintbrush.fill")
+                    .font(.title2)
+                    .foregroundColor(.accentColor)
+                Text("IconSwap")
+                    .font(.title3.bold())
+                Spacer()
+            }
+
+            Divider()
+
+            // Mappings list
+            if store.mappings.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "app.badge.fill")
+                        .font(.system(size: 30))
+                        .foregroundColor(.secondary.opacity(0.5))
+                    Text("No icon mappings yet")
+                        .foregroundColor(.secondary)
+                    Text("Click + to add your first custom icon")
+                        .font(.caption)
+                        .foregroundColor(.secondary.opacity(0.7))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+            } else {
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(store.mappings) { mapping in
+                            MappingRow(mapping: mapping, store: store, manager: manager)
+                        }
+                    }
+                }
+                .frame(maxHeight: 250)
+            }
+
+            Divider()
+
+            // Actions
+            HStack(spacing: 8) {
+                Button(action: addMapping) {
+                    Label("Add", systemImage: "plus")
+                }
+                Button(action: { manager.applyAll(store.mappings) }) {
+                    Label("Apply All", systemImage: "arrow.clockwise")
+                }
+                .disabled(store.mappings.isEmpty)
+                Button(action: { manager.clearIconCache() }) {
+                    Label("Clear Cache", systemImage: "xmark.bin")
+                }
+                Spacer()
+            }
+
+            // Toggles
+            Toggle("Auto re-apply when apps update", isOn: $autoReapply)
+                .toggleStyle(.checkbox)
+                .onChange(of: autoReapply) { oldValue, newValue in
+                    if newValue { startWatching() } else { manager.stopAllWatching() }
+                }
+
+            // Status
+            if let s = manager.status {
+                HStack(spacing: 4) {
+                    Image(systemName: s.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    Text(s.message)
+                        .lineLimit(2)
+                }
+                .font(.caption)
+                .foregroundColor(s.isError ? .orange : .green)
+            }
+
+            Divider()
+
+            Button("Quit IconSwap") {
+                NSApplication.shared.terminate(nil)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(16)
+        .frame(width: 380)
+        .onAppear {
+            if autoReapply { startWatching() }
+        }
+    }
+
+    // MARK: - Actions
+
+    private func addMapping() {
+        NSApp.activate(ignoringOtherApps: true)
+
+        // Step 1: Pick application
+        let appPanel = NSOpenPanel()
+        appPanel.title = "Select Application"
+        appPanel.message = "Choose the app whose icon you want to change"
+        appPanel.allowedContentTypes = [.applicationBundle]
+        appPanel.directoryURL = URL(fileURLWithPath: "/Applications")
+        appPanel.allowsMultipleSelection = false
+        guard appPanel.runModal() == .OK, let appURL = appPanel.url else { return }
+
+        // Step 2: Pick .icns file
+        let iconPanel = NSOpenPanel()
+        iconPanel.title = "Select Icon File (.icns)"
+        iconPanel.message = "Choose the replacement icon"
+        iconPanel.allowedContentTypes = [UTType("com.apple.icns")!]
+        iconPanel.allowsMultipleSelection = false
+        guard iconPanel.runModal() == .OK, let iconURL = iconPanel.url else { return }
+
+        // Detect the app's CFBundleIconFile
+        var iconName = "AppIcon.icns"
+        let plistURL = appURL.appendingPathComponent("Contents/Info.plist")
+        if let plist = NSDictionary(contentsOf: plistURL),
+           let name = plist["CFBundleIconFile"] as? String {
+            iconName = name.hasSuffix(".icns") ? name : name + ".icns"
+        }
+
+        store.add(IconMapping(
+            appPath: appURL.path,
+            icnsPath: iconURL.path,
+            originalIconName: iconName
+        ))
+    }
+
+    private func startWatching() {
+        manager.startWatching(store.mappings) { mapping in
+            manager.applyIcon(for: mapping)
+        }
+    }
+}
+
+// MARK: - Mapping Row
+
+struct MappingRow: View {
+    let mapping: IconMapping
+    @ObservedObject var store: MappingStore
+    @ObservedObject var manager: IconManager
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: mapping.appPath))
+                .resizable()
+                .frame(width: 32, height: 32)
+                .cornerRadius(6)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(mapping.appName)
+                    .font(.body.bold())
+                Text(URL(fileURLWithPath: mapping.icnsPath).lastPathComponent)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            Spacer()
+
+            HStack(spacing: 2) {
+                Button { manager.applyIcon(for: mapping) } label: {
+                    Image(systemName: "arrow.clockwise.circle")
+                }
+                .help("Apply icon")
+
+                Button { manager.revertIcon(for: mapping) } label: {
+                    Image(systemName: "arrow.uturn.backward.circle")
+                }
+                .help("Revert to original")
+
+                Button { store.remove(mapping) } label: {
+                    Image(systemName: "trash.circle")
+                        .foregroundColor(.red)
+                }
+                .help("Remove mapping")
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary))
+    }
+}
