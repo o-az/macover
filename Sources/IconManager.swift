@@ -34,14 +34,62 @@ class IconManager: ObservableObject {
         setStatus("Failed to apply icon for \(mapping.appName)", isError: true)
     }
 
-    func revertIcon(for mapping: IconMapping) {
+    @discardableResult
+    func revertIcon(for mapping: IconMapping) -> Bool {
         if setIcon(nil, for: mapping.appPath) {
             refreshDock()
             setStatus("Reverted \(mapping.appName)", isError: false)
-            return
+            return true
         }
 
         setStatus("Failed to revert \(mapping.appName)", isError: true)
+        return false
+    }
+
+    func revertAll(_ mappings: [IconMapping]) -> Set<UUID> {
+        guard !mappings.isEmpty else { return [] }
+
+        var revertedIDs = Set<UUID>()
+        var pendingElevated: [IconMapping] = []
+        var failures: [String] = []
+
+        for mapping in mappings {
+            if NSWorkspace.shared.setIcon(nil, forFile: mapping.appPath, options: []) {
+                revertedIDs.insert(mapping.id)
+            } else {
+                pendingElevated.append(mapping)
+            }
+        }
+
+        if !pendingElevated.isEmpty {
+            let elevatedPaths = pendingElevated.map(\.appPath)
+            guard grantTemporaryWriteAccess(to: elevatedPaths) else {
+                return revertedIDs
+            }
+            defer { revokeTemporaryWriteAccess(from: elevatedPaths) }
+
+            for mapping in pendingElevated {
+                if NSWorkspace.shared.setIcon(nil, forFile: mapping.appPath, options: []) {
+                    revertedIDs.insert(mapping.id)
+                } else {
+                    failures.append("\(mapping.appName): reset failed")
+                }
+            }
+        }
+
+        if !revertedIDs.isEmpty {
+            refreshDock()
+        }
+
+        if failures.isEmpty {
+            setStatus("Reset all mapped apps to default", isError: false)
+        } else if !revertedIDs.isEmpty {
+            setStatus("Reset \(revertedIDs.count) app(s); \(failures.joined(separator: " | "))", isError: true)
+        } else {
+            setStatus(failures.joined(separator: " | "), isError: true)
+        }
+
+        return revertedIDs
     }
 
     func applyAll(_ mappings: [IconMapping]) {

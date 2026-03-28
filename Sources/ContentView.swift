@@ -6,6 +6,7 @@ struct MainView: View {
     @ObservedObject var store: MappingStore
     @ObservedObject var manager: IconManager
     @AppStorage("autoReapply") private var autoReapply = false
+    let onPickerFlowChanged: (Bool) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -57,6 +58,10 @@ struct MainView: View {
                     Label("Apply All", systemImage: "arrow.clockwise")
                 }
                 .disabled(store.mappings.isEmpty)
+                Button(action: resetAllToDefault) {
+                    Label("Reset All", systemImage: "arrow.uturn.backward")
+                }
+                .disabled(store.mappings.isEmpty)
                 Button(action: { manager.clearIconCache() }) {
                     Label("Clear Cache", systemImage: "xmark.bin")
                 }
@@ -99,6 +104,8 @@ struct MainView: View {
 
     private func addMapping() {
         NSApp.activate(ignoringOtherApps: true)
+        onPickerFlowChanged(true)
+        defer { onPickerFlowChanged(false) }
 
         // Step 1: Pick application
         let appPanel = NSOpenPanel()
@@ -137,6 +144,18 @@ struct MainView: View {
             manager.applyIcon(for: mapping)
         }
     }
+
+    private func resetAllToDefault() {
+        let revertedIDs = manager.revertAll(store.mappings)
+        guard !revertedIDs.isEmpty else { return }
+
+        manager.stopAllWatching()
+        store.remove(ids: revertedIDs)
+
+        if autoReapply, !store.mappings.isEmpty {
+            startWatching()
+        }
+    }
 }
 
 // MARK: - Mapping Row
@@ -171,10 +190,10 @@ struct MappingRow: View {
                 }
                 .help("Apply icon")
 
-                Button { manager.revertIcon(for: mapping) } label: {
+                Button { resetToDefault() } label: {
                     Image(systemName: "arrow.uturn.backward.circle")
                 }
-                .help("Revert to original")
+                .help("Reset to default icon and remove mapping")
 
                 Button { store.remove(mapping) } label: {
                     Image(systemName: "trash.circle")
@@ -186,5 +205,10 @@ struct MappingRow: View {
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary))
+    }
+
+    private func resetToDefault() {
+        guard manager.revertIcon(for: mapping) else { return }
+        store.remove(mapping)
     }
 }

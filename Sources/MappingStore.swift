@@ -44,4 +44,14 @@ class MappingStore: ObservableObject {
         mappings.removeAll { $0.id == mapping.id }
         save()
     }
+
+    func remove(ids: Set<UUID>) {
+        mappings.removeAll { ids.contains($0.id) }
+        save()
+    }
+
+    func clear() {
+        mappings.removeAll()
+        save()
+    }
 }
