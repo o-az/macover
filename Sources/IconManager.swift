@@ -1,12 +1,15 @@
-import Foundation
 import AppKit
+import Foundation
 
+@MainActor
 class IconManager: ObservableObject {
     @Published var status: (message: String, isError: Bool)?
 
     private var watchers: [UUID: DispatchSourceFileSystemObject] = [:]
     private var debounceTimers: [UUID: Timer] = [:]
-    private let temporaryAccessACL = "\(NSUserName()) allow list,search,readattr,writeattr,readextattr,writeextattr,readsecurity,add_file,add_subdirectory,delete_child,delete"
+    private let temporaryAccessACL =
+        "\(NSUserName()) allow list,search,readattr,writeattr,readextattr," +
+        "writeextattr,readsecurity,add_file,add_subdirectory,delete_child,delete"
 
     // MARK: - Icon Operations
 
@@ -99,20 +102,15 @@ class IconManager: ObservableObject {
         var pendingElevated: [(mapping: IconMapping, image: NSImage)] = []
         var failures: [String] = []
 
-        for m in mappings {
-            guard FileManager.default.fileExists(atPath: m.icnsPath) else {
-                failures.append("\(m.appName): icon file missing")
-                continue
-            }
-            guard let image = NSImage(contentsOfFile: m.icnsPath) else {
-                failures.append("\(m.appName): invalid icon file")
+        for mapping in mappings {
+            guard let image = loadIconImage(for: mapping, failures: &failures) else {
                 continue
             }
 
-            if NSWorkspace.shared.setIcon(image, forFile: m.appPath, options: []) {
+            if NSWorkspace.shared.setIcon(image, forFile: mapping.appPath, options: []) {
                 directSuccessCount += 1
             } else {
-                pendingElevated.append((m, image))
+                pendingElevated.append((mapping, image))
             }
         }
 
@@ -132,17 +130,7 @@ class IconManager: ObservableObject {
             }
         }
 
-        if directSuccessCount > 0 {
-            refreshDock()
-        }
-
-        if failures.isEmpty {
-            setStatus("Applied all icons", isError: false)
-        } else if directSuccessCount > 0 {
-            setStatus("Applied \(directSuccessCount) icon(s); \(failures.joined(separator: " | "))", isError: true)
-        } else {
-            setStatus(failures.joined(separator: " | "), isError: true)
-        }
+        reportApplyAllResult(successCount: directSuccessCount, failures: failures)
     }
 
     func clearIconCache() {
@@ -161,14 +149,16 @@ class IconManager: ObservableObject {
 
     // MARK: - File Watching
 
-    func startWatching(_ mappings: [IconMapping], onChanged: @escaping (IconMapping) -> Void) {
+    func startWatching(_ mappings: [IconMapping], onChanged: @escaping @Sendable (IconMapping) -> Void) {
         stopAllWatching()
         for mapping in mappings {
-            let fd = open(mapping.appPath, O_EVTONLY)
-            guard fd >= 0 else { continue }
+            let fileDescriptor = open(mapping.appPath, O_EVTONLY)
+            guard fileDescriptor >= 0 else { continue }
 
             let src = DispatchSource.makeFileSystemObjectSource(
-                fileDescriptor: fd, eventMask: [.write, .rename, .attrib], queue: .main
+                fileDescriptor: fileDescriptor,
+                eventMask: [.write, .rename, .attrib],
+                queue: .main,
             )
             let mid = mapping.id
             src.setEventHandler { [weak self] in
@@ -177,7 +167,7 @@ class IconManager: ObservableObject {
                     onChanged(mapping)
                 }
             }
-            src.setCancelHandler { close(fd) }
+            src.setCancelHandler { close(fileDescriptor) }
             src.resume()
             watchers[mapping.id] = src
         }
@@ -226,8 +216,8 @@ class IconManager: ObservableObject {
         _ = runPrivilegedScript(lines.joined(separator: "\n"), reportErrors: false)
     }
 
-    private func esc(_ s: String) -> String {
-        s.replacingOccurrences(of: "'", with: "'\\''")
+    private func esc(_ text: String) -> String {
+        text.replacingOccurrences(of: "'", with: "'\\''")
     }
 
     private func refreshDock() {
@@ -240,7 +230,7 @@ class IconManager: ObservableObject {
     }
 
     private func setStatus(_ message: String, isError: Bool) {
-        DispatchQueue.main.async { self.status = (message, isError) }
+        status = (message, isError)
     }
 
     private func runPrivilegedScript(_ script: String, reportErrors: Bool = true) -> Bool {
@@ -290,6 +280,37 @@ class IconManager: ObservableObject {
                 setStatus("Failed to run privileged command: \(error)", isError: true)
             }
             return false
+        }
+    }
+}
+
+private extension IconManager {
+    func loadIconImage(for mapping: IconMapping, failures: inout [String]) -> NSImage? {
+        guard FileManager.default.fileExists(atPath: mapping.icnsPath) else {
+            failures.append("\(mapping.appName): icon file missing")
+            return nil
+        }
+
+        guard let image = NSImage(contentsOfFile: mapping.icnsPath) else {
+            failures.append("\(mapping.appName): invalid icon file")
+            return nil
+        }
+
+        return image
+    }
+
+    func reportApplyAllResult(successCount: Int, failures: [String]) {
+        if successCount > 0 {
+            refreshDock()
+        }
+
+        if failures.isEmpty {
+            setStatus("Applied all icons", isError: false)
+        } else if successCount > 0 {
+            let message = "Applied \(successCount) icon(s); \(failures.joined(separator: " | "))"
+            setStatus(message, isError: true)
+        } else {
+            setStatus(failures.joined(separator: " | "), isError: true)
         }
     }
 }

@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
 @main
 struct IconSwapApp: App {
@@ -10,6 +10,7 @@ struct IconSwapApp: App {
     }
 }
 
+@MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
@@ -19,7 +20,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var globalClickMonitor: Any?
     private var isPickerFlowActive = false
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    func applicationDidFinishLaunching(_: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
         if let button = statusItem.button {
@@ -37,12 +38,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 manager: manager,
                 onPickerFlowChanged: { [weak self] isActive in
                     self?.isPickerFlowActive = isActive
-                }
-            )
+                },
+            ),
         )
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
+    func applicationWillTerminate(_: Notification) {
         removeClickMonitors()
     }
 
@@ -69,13 +70,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showContextMenu() {
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Quit IconSwap", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        let item = NSMenuItem(
+            title: "Quit IconSwap",
+            action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q",
+        )
+        menu.addItem(item)
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
-        statusItem.menu = nil  // reset so left-click works again
+        statusItem.menu = nil // reset so left-click works again
     }
 
-    func applicationDidResignActive(_ notification: Notification) {
+    func applicationDidResignActive(_: Notification) {
         guard popover.isShown, !isPickerFlowActive else { return }
         closePopover()
     }
@@ -88,12 +94,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func installClickMonitors() {
         removeClickMonitors()
 
-        localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+        localClickMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown],
+        ) { [weak self] event in
             self?.handleClick(at: NSEvent.mouseLocation)
             return event
         }
 
-        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown],
+        ) { [weak self] _ in
             self?.handleClick(at: NSEvent.mouseLocation)
         }
     }

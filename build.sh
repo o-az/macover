@@ -13,7 +13,7 @@ mkdir -p "$BUILD_DIR"
 # Compile main app
 echo "  Compiling $APP_NAME..."
 swiftc \
-    -swift-version 5 \
+    -swift-version 6 \
     -target arm64-apple-macosx14.0 \
     -parse-as-library \
     -o "$BUILD_DIR/$APP_NAME" \

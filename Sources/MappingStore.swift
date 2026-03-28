@@ -11,6 +11,7 @@ struct IconMapping: Codable, Identifiable {
     }
 }
 
+@MainActor
 class MappingStore: ObservableObject {
     @Published var mappings: [IconMapping] = []
 
@@ -21,7 +22,9 @@ class MappingStore: ObservableObject {
         return dir.appendingPathComponent("mappings.json")
     }()
 
-    init() { load() }
+    init() {
+        load()
+    }
 
     func load() {
         guard let data = try? Data(contentsOf: Self.storeURL),

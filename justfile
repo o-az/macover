@@ -2,7 +2,7 @@ set shell := ["fish", "-c"]
 set dotenv-load := true
 set positional-arguments := true
 
-# default: permissions fmt build
+default: fmt lint build
 
 fmt:
     @echo "Formatting code..."

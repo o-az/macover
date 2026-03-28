@@ -1,6 +1,6 @@
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
-import AppKit
 
 struct MainView: View {
     @ObservedObject var store: MappingStore
@@ -51,39 +51,39 @@ struct MainView: View {
 
             // Actions
             HStack(spacing: 8) {
-                Button(action: addMapping) {
+                Button(action: addMapping, label: {
                     Label("Add", systemImage: "plus")
-                }
-                Button(action: { manager.applyAll(store.mappings) }) {
+                })
+                Button(action: applyAllIcons, label: {
                     Label("Apply All", systemImage: "arrow.clockwise")
-                }
+                })
                 .disabled(store.mappings.isEmpty)
-                Button(action: resetAllToDefault) {
+                Button(action: resetAllToDefault, label: {
                     Label("Reset All", systemImage: "arrow.uturn.backward")
-                }
+                })
                 .disabled(store.mappings.isEmpty)
-                Button(action: { manager.clearIconCache() }) {
+                Button(action: clearIconCache, label: {
                     Label("Clear Cache", systemImage: "xmark.bin")
-                }
+                })
                 Spacer()
             }
 
             // Toggles
             Toggle("Auto re-apply when apps update", isOn: $autoReapply)
                 .toggleStyle(.checkbox)
-                .onChange(of: autoReapply) { oldValue, newValue in
+                .onChange(of: autoReapply) { _, newValue in
                     if newValue { startWatching() } else { manager.stopAllWatching() }
                 }
 
             // Status
-            if let s = manager.status {
+            if let status = manager.status {
                 HStack(spacing: 4) {
-                    Image(systemName: s.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                    Text(s.message)
+                    Image(systemName: status.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    Text(status.message)
                         .lineLimit(2)
                 }
                 .font(.caption)
-                .foregroundColor(s.isError ? .orange : .green)
+                .foregroundColor(status.isError ? .orange : .green)
             }
 
             Divider()
@@ -128,21 +128,32 @@ struct MainView: View {
         var iconName = "AppIcon.icns"
         let plistURL = appURL.appendingPathComponent("Contents/Info.plist")
         if let plist = NSDictionary(contentsOf: plistURL),
-           let name = plist["CFBundleIconFile"] as? String {
+           let name = plist["CFBundleIconFile"] as? String
+        {
             iconName = name.hasSuffix(".icns") ? name : name + ".icns"
         }
 
         store.add(IconMapping(
             appPath: appURL.path,
             icnsPath: iconURL.path,
-            originalIconName: iconName
+            originalIconName: iconName,
         ))
     }
 
     private func startWatching() {
         manager.startWatching(store.mappings) { mapping in
-            manager.applyIcon(for: mapping)
+            Task { @MainActor in
+                manager.applyIcon(for: mapping)
+            }
         }
+    }
+
+    private func applyAllIcons() {
+        manager.applyAll(store.mappings)
+    }
+
+    private func clearIconCache() {
+        manager.clearIconCache()
     }
 
     private func resetAllToDefault() {
