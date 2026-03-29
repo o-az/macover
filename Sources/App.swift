@@ -19,6 +19,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var localClickMonitor: Any?
     private var globalClickMonitor: Any?
     private var isPickerFlowActive = false
+    private let iconGalleryURL = URL(string: "https://macosicons.com")!
 
     func applicationDidFinishLaunching(_: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -70,12 +71,32 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showContextMenu() {
         let menu = NSMenu()
-        let item = NSMenuItem(
-            title: "Quit IconSwap",
+        let sourceCodeItem = NSMenuItem(
+            title: "Source Code",
+            action: #selector(openSourceCode),
+            keyEquivalent: "",
+        )
+        sourceCodeItem.target = self
+        sourceCodeItem.isEnabled = sourceCodeURL() != nil
+        menu.addItem(sourceCodeItem)
+
+        let findIconsItem = NSMenuItem(
+            title: "Find Icons",
+            action: #selector(openIconGallery),
+            keyEquivalent: "",
+        )
+        findIconsItem.target = self
+        menu.addItem(findIconsItem)
+
+        menu.addItem(.separator())
+
+        let quitItem = NSMenuItem(
+            title: "Quit \(displayName)",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q",
         )
-        menu.addItem(item)
+        quitItem.keyEquivalentModifierMask = [.command]
+        menu.addItem(quitItem)
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil // reset so left-click works again
@@ -123,6 +144,84 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard popover.isShown, !isPickerFlowActive else { return }
         guard !isPointInsidePopover(screenPoint), !isPointInsideStatusButton(screenPoint) else { return }
         closePopover()
+    }
+
+    private var displayName: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ??
+            Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ??
+            "IconSwap"
+    }
+
+    @objc private func openSourceCode() {
+        guard let url = sourceCodeURL() else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    @objc private func openIconGallery() {
+        NSWorkspace.shared.open(iconGalleryURL)
+    }
+
+    private func sourceCodeURL() -> URL? {
+        if let remote = gitRemoteURLString(), let remoteURL = normalizedRemoteURL(from: remote) {
+            return remoteURL
+        }
+
+        return repositoryRootURL()
+    }
+
+    private func repositoryRootURL() -> URL? {
+        var candidateURL = Bundle.main.bundleURL.deletingLastPathComponent()
+
+        for _ in 0 ..< 5 {
+            if FileManager.default.fileExists(atPath: candidateURL.appendingPathComponent(".git").path) {
+                return candidateURL
+            }
+            candidateURL.deleteLastPathComponent()
+        }
+
+        return nil
+    }
+
+    private func gitRemoteURLString() -> String? {
+        guard let repoRootURL = repositoryRootURL() else { return nil }
+
+        let process = Process()
+        process.currentDirectoryURL = repoRootURL
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.arguments = ["config", "--get", "remote.origin.url"]
+
+        let outputPipe = Pipe()
+        process.standardOutput = outputPipe
+        process.standardError = Pipe()
+
+        do {
+            try process.run()
+            process.waitUntilExit()
+        } catch {
+            return nil
+        }
+
+        guard process.terminationStatus == 0 else { return nil }
+
+        let data = outputPipe.fileHandleForReading.readDataToEndOfFile()
+        let remote = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return remote?.isEmpty == false ? remote : nil
+    }
+
+    private func normalizedRemoteURL(from remote: String) -> URL? {
+        if remote.hasPrefix("git@github.com:") {
+            let path = remote
+                .replacingOccurrences(of: "git@github.com:", with: "")
+                .replacingOccurrences(of: ".git", with: "")
+            return URL(string: "https://github.com/\(path)")
+        }
+
+        if remote.hasPrefix("https://github.com/") || remote.hasPrefix("http://github.com/") {
+            let sanitizedRemote = remote.replacingOccurrences(of: ".git", with: "")
+            return URL(string: sanitizedRemote)
+        }
+
+        return nil
     }
 
     private func isPointInsidePopover(_ screenPoint: NSPoint) -> Bool {

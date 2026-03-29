@@ -1,4 +1,6 @@
 import AppKit
+import Foundation
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -6,6 +8,10 @@ struct MainView: View {
     @ObservedObject var store: MappingStore
     @ObservedObject var manager: IconManager
     @AppStorage("autoReapply") private var autoReapply = false
+    @StateObject private var launchAtLogin = LaunchAtLoginController()
+    @State private var isDropTargeted = false
+    @State private var pendingDroppedAppURL: URL?
+    @State private var pendingDroppedIconURL: URL?
     let onPickerFlowChanged: (Bool) -> Void
 
     var body: some View {
@@ -30,7 +36,7 @@ struct MainView: View {
                         .foregroundColor(.secondary.opacity(0.5))
                     Text("No icon mappings yet")
                         .foregroundColor(.secondary)
-                    Text("Click + to add your first custom icon")
+                    Text("Click + or drop an app and .icns file")
                         .font(.caption)
                         .foregroundColor(.secondary.opacity(0.7))
                 }
@@ -75,6 +81,9 @@ struct MainView: View {
                     if newValue { startWatching() } else { manager.stopAllWatching() }
                 }
 
+            Toggle("Start on launch", isOn: startOnLaunchBinding)
+                .toggleStyle(.checkbox)
+
             // Status
             if let status = manager.status {
                 HStack(spacing: 4) {
@@ -85,22 +94,34 @@ struct MainView: View {
                 .font(.caption)
                 .foregroundColor(status.isError ? .orange : .green)
             }
-
-            Divider()
-
-            Button("Quit IconSwap") {
-                NSApplication.shared.terminate(nil)
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(16)
         .frame(width: 380)
+        .background(dropTargetOverlay)
         .onAppear {
             if autoReapply { startWatching() }
         }
+        .onDrop(of: [UTType.fileURL.identifier], isTargeted: $isDropTargeted, perform: handleDrop)
     }
 
     // MARK: - Actions
+
+    private var startOnLaunchBinding: Binding<Bool> {
+        Binding(
+            get: { launchAtLogin.isEnabled },
+            set: { newValue in
+                toggleStartOnLaunch(newValue)
+            },
+        )
+    }
+
+    private var dropTargetOverlay: some View {
+        RoundedRectangle(cornerRadius: 12)
+            .strokeBorder(
+                isDropTargeted ? Color.accentColor : Color.clear,
+                style: StrokeStyle(lineWidth: 2, dash: [6, 6]),
+            )
+    }
 
     private func addMapping() {
         NSApp.activate(ignoringOtherApps: true)
@@ -123,6 +144,19 @@ struct MainView: View {
         iconPanel.allowedContentTypes = [UTType("com.apple.icns")!]
         iconPanel.allowsMultipleSelection = false
         guard iconPanel.runModal() == .OK, let iconURL = iconPanel.url else { return }
+
+        addMapping(appURL: appURL, iconURL: iconURL)
+    }
+
+    private func addMapping(appURL: URL, iconURL: URL) {
+        guard appURL.pathExtension == "app" else {
+            manager.showStatus("Drop an application bundle (.app)", isError: true)
+            return
+        }
+        guard iconURL.pathExtension.lowercased() == "icns" else {
+            manager.showStatus("Drop a macOS icon file (.icns)", isError: true)
+            return
+        }
 
         // Detect the app's CFBundleIconFile
         var iconName = "AppIcon.icns"
@@ -167,6 +201,82 @@ struct MainView: View {
             startWatching()
         }
     }
+
+    private func toggleStartOnLaunch(_ enabled: Bool) {
+        do {
+            let status = try launchAtLogin.setEnabled(enabled)
+            switch status {
+            case .enabled:
+                manager.showStatus("Start on launch enabled", isError: false)
+            case .notRegistered:
+                manager.showStatus("Start on launch disabled", isError: false)
+            case .requiresApproval:
+                manager.showStatus("Approve launch at login in System Settings > Login Items", isError: true)
+            case .notFound:
+                manager.showStatus("Launch item not found. Move the app into /Applications first.", isError: true)
+            @unknown default:
+                manager.showStatus("Could not update start on launch", isError: true)
+            }
+        } catch {
+            manager.showStatus("Failed to change start on launch: \(error.localizedDescription)", isError: true)
+        }
+    }
+
+    private func handleDrop(providers: [NSItemProvider]) -> Bool {
+        let matchingProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !matchingProviders.isEmpty else { return false }
+
+        for provider in matchingProviders {
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                guard let url = droppedURL(from: item) else { return }
+                Task { @MainActor in
+                    handleDroppedFile(url)
+                }
+            }
+        }
+
+        return true
+    }
+
+    private func handleDroppedFile(_ url: URL) {
+        let lowercaseExtension = url.pathExtension.lowercased()
+
+        if lowercaseExtension == "app" {
+            pendingDroppedAppURL = url
+            manager.showStatus("App received. Now drop an .icns file.", isError: false)
+        } else if lowercaseExtension == "icns" {
+            pendingDroppedIconURL = url
+            manager.showStatus("Icon received. Now drop an app.", isError: false)
+        } else {
+            manager.showStatus("Only .app bundles and .icns files are supported", isError: true)
+            return
+        }
+
+        commitPendingDropIfReady()
+    }
+
+    private func commitPendingDropIfReady() {
+        guard let appURL = pendingDroppedAppURL, let iconURL = pendingDroppedIconURL else { return }
+        pendingDroppedAppURL = nil
+        pendingDroppedIconURL = nil
+        addMapping(appURL: appURL, iconURL: iconURL)
+    }
+}
+
+private func droppedURL(from item: NSSecureCoding?) -> URL? {
+    if let data = item as? Data {
+        return NSURL(absoluteURLWithDataRepresentation: data, relativeTo: nil) as URL
+    }
+
+    if let url = item as? URL {
+        return url
+    }
+
+    if let text = item as? String {
+        return URL(string: text)
+    }
+
+    return nil
 }
 
 // MARK: - Mapping Row

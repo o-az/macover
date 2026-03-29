@@ -147,6 +147,10 @@ class IconManager: ObservableObject {
         }
     }
 
+    func showStatus(_ message: String, isError: Bool) {
+        setStatus(message, isError: isError)
+    }
+
     // MARK: - File Watching
 
     func startWatching(_ mappings: [IconMapping], onChanged: @escaping @Sendable (IconMapping) -> Void) {
