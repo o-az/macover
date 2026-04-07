@@ -19,7 +19,11 @@ APP_BUNDLE_ABS="$PWD/$APP_BUNDLE"
 link_text() {
     local target="$1"
     local label="$2"
-    printf '%b%s%b%s%b' "$OSC8_PREFIX" "$target" "$OSC8_SUFFIX" "$label" "$OSC8_END"
+    if [[ "${CI:-}" == "true" ]]; then
+        printf '%s' "$label"
+    else
+        printf '%b%s%b%s%b' "$OSC8_PREFIX" "$target" "$OSC8_SUFFIX" "$label" "$OSC8_END"
+    fi
 }
 
 echo "🔨 Building $APP_NAME..."
