@@ -33,7 +33,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         popover = NSPopover()
         popover.behavior = .applicationDefined
-        popover.contentViewController = NSHostingController(
+
+        let hostingController = NSHostingController(
             rootView: MainView(
                 store: store,
                 manager: manager,
@@ -42,6 +43,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 },
             ),
         )
+        // Make the hosting view transparent so the VisualEffectBackground shows through
+        hostingController.view.wantsLayer = true
+        hostingController.view.layer?.backgroundColor = .clear
+        popover.contentViewController = hostingController
     }
 
     func applicationWillTerminate(_: Notification) {

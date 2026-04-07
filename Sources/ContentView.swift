@@ -4,6 +4,29 @@ import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct VisualEffectBackground: NSViewRepresentable {
+    let material: NSVisualEffectView.Material
+    let blendingMode: NSVisualEffectView.BlendingMode
+
+    init(material: NSVisualEffectView.Material = .hudWindow, blendingMode: NSVisualEffectView.BlendingMode = .behindWindow) {
+        self.material = material
+        self.blendingMode = blendingMode
+    }
+
+    func makeNSView(context _: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context _: Context) {
+        nsView.material = material
+        nsView.blendingMode = blendingMode
+    }
+}
+
 struct MainView: View {
     @ObservedObject var store: MappingStore
     @ObservedObject var manager: IconManager
@@ -97,7 +120,8 @@ struct MainView: View {
         }
         .padding(16)
         .frame(width: 380)
-        .background(dropTargetOverlay)
+        .background(VisualEffectBackground())
+        .overlay(dropTargetOverlay)
         .onAppear {
             if autoReapply { startWatching() }
         }
@@ -324,7 +348,7 @@ struct MappingRow: View {
             .buttonStyle(.borderless)
         }
         .padding(8)
-        .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary))
+        .background(RoundedRectangle(cornerRadius: 8).fill(.white.opacity(0.06)))
     }
 
     private func resetToDefault() {
