@@ -16,12 +16,12 @@ env:
 jobs:
   verify:
     name: 'Verify'
-    runs-on: ubuntu-latest
+    runs-on: 'macos-26'
     steps:
-      - name: "🔑 Checkout"
+      - name: '🔑 Checkout'
         uses: actions/checkout@v6
 
-      - name: "🐭 Setup Mise"
+      - name: '🐭 Setup Mise'
         uses: jdx/mise-action@main
         with:
           cache: true
@@ -29,5 +29,5 @@ jobs:
           log_level: 'debug'
           experimental: true
 
-      - name: "Verify"
-        run: just
+      - name: 'Verify'
+        run: just check
