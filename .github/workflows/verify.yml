@@ -1,5 +1,6 @@
 name: "Verify"
-description: "build, fmt, lint, and test the code"
+
+# build, fmt, lint, and test the code
 
 on:
   push:

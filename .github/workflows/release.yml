@@ -1,5 +1,6 @@
 name: "Release"
-description: "release a new version of the app as `.dmg` and `.zip` assets on GitHub Releases"
+
+# release a new version of the app as `.dmg` and `.zip` assets on GitHub Releases
 
 on:
   push:
