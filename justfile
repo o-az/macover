@@ -1,4 +1,4 @@
-set shell := ["fish", "-c"]
+set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 set dotenv-load := true
 set positional-arguments := true
 
