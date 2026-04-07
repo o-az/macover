@@ -3,10 +3,12 @@ set dotenv-load := true
 set positional-arguments := true
 
 app_name := "Macover"
-build_dir := "build"
-app_bundle := build_dir + "/" + app_name + ".app"
-dmg_root := build_dir + "/dmg"
 vol_name := app_name
+build_dir := "build"
+dmg_root := build_dir + "/dmg"
+app_bundle := build_dir + "/" + app_name + ".app"
+oxfmt_args := if env("CI", "") == "true" { ". --check" } else { ". --write" }
+oxlint_args := if env("CI", "") == "true" { ". --max-warnings=0 --format=github" } else { ". --fix-dangerously" }
 
 default: lint fmt build
 
@@ -16,13 +18,13 @@ fmt:
     @echo "Formatting code..."
     swiftformat .
     shellcheck build.sh
-    oxfmt . --write
+    oxfmt {{ oxfmt_args }}
     just --fmt --unstable
 
 lint:
     @echo "Linting code..."
     swiftlint .
-    oxlint . --fix-dangerously --max-warnings=0
+    oxlint {{ oxlint_args }}
 
 build:
     @echo "Building project..."

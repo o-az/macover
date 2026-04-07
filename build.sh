@@ -1,10 +1,26 @@
-#!/bin/bash
+#!/usr/bin/env bash
+
 set -euo pipefail
+
 cd "$(dirname "$0")"
+
+BOLD='\033[1;97m'
+CYAN='\033[1;96m'
+RESET='\033[0m'
+OSC8_PREFIX='\033]8;;'
+OSC8_SUFFIX=$'\033\\'
+OSC8_END=$'\033]8;;\033\\'
 
 APP_NAME="Macover"
 BUILD_DIR="build"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
+APP_BUNDLE_ABS="$PWD/$APP_BUNDLE"
+
+link_text() {
+    local target="$1"
+    local label="$2"
+    printf '%b%s%b%s%b' "$OSC8_PREFIX" "$target" "$OSC8_SUFFIX" "$label" "$OSC8_END"
+}
 
 echo "🔨 Building $APP_NAME..."
 
@@ -33,7 +49,12 @@ cp Resources/Info.plist "$APP_BUNDLE/Contents/"
 # Ad-hoc code sign
 codesign --force --deep --sign - "$APP_BUNDLE"
 
-echo "✅ Built: $APP_BUNDLE"
-echo ""
-echo "To run:     open $APP_BUNDLE"
-echo "To install: cp -r $APP_BUNDLE /Applications/"
+APP_LINK=$(link_text "file://$APP_BUNDLE_ABS" "$APP_BUNDLE")
+
+printf '\n⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹\n'
+printf '%b✅ Built: %s%b\n\n' "$BOLD" "$APP_LINK" "$RESET"
+printf 'To run:\n\n'
+printf '%bopen %s%b\n\n' "$CYAN" "$APP_LINK" "$RESET"
+printf 'To install:\n\n'
+printf '%bcp -R %s /Applications/%b\n' "$CYAN" "$APP_LINK" "$RESET"
+printf '⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹⊹\n\n'
