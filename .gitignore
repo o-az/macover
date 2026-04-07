@@ -1,3 +1,9 @@
+_
+.DS_Store
+.env
+.env.*
+!.env.example
+
 # Build
 build/
 DerivedData/
@@ -17,3 +23,5 @@ Pods/
 # Fastlane (if used)
 fastlane/report.xml
 fastlane/Preview.html
+
+.sourcekit-lsp

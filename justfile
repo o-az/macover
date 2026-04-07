@@ -17,13 +17,14 @@ check: lint fmt
 fmt:
     @echo "Formatting code..."
     swiftformat .
-    shellcheck build.sh
+    shfmt .
     oxfmt {{ oxfmt_args }}
     just --fmt --unstable
 
 lint:
     @echo "Linting code..."
     swiftlint .
+    shellcheck build.sh
     oxlint {{ oxlint_args }}
 
 build:
