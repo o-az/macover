@@ -21,7 +21,7 @@ struct MainView: View {
                 Image(systemName: "paintbrush.fill")
                     .font(.title2)
                     .foregroundColor(.accentColor)
-                Text("IconSwap")
+                Text("Macover")
                     .font(.title3.bold())
                 Spacer()
             }
@@ -162,8 +162,7 @@ struct MainView: View {
         var iconName = "AppIcon.icns"
         let plistURL = appURL.appendingPathComponent("Contents/Info.plist")
         if let plist = NSDictionary(contentsOf: plistURL),
-           let name = plist["CFBundleIconFile"] as? String
-        {
+           let name = plist["CFBundleIconFile"] as? String {
             iconName = name.hasSuffix(".icns") ? name : name + ".icns"
         }
 

@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>IconSwap</string>
+    <string>Macover</string>
     <key>CFBundleIdentifier</key>
-    <string>com.local.iconswap</string>
+    <string>com.local.macover</string>
     <key>CFBundleName</key>
-    <string>IconSwap</string>
+    <string>Macover</string>
     <key>CFBundleDisplayName</key>
-    <string>IconSwap</string>
+    <string>Macover</string>
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>CFBundleShortVersionString</key>

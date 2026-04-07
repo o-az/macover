@@ -16,8 +16,8 @@ class MappingStore: ObservableObject {
     @Published var mappings: [IconMapping] = []
 
     private static let storeURL: URL = {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("IconSwap")
+        let baseDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = baseDirectory.appendingPathComponent("Macover")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("mappings.json")
     }()

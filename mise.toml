@@ -1,3 +1,4 @@
 [tools]
-swiftformat = { version = "latest", no_app = "true", rename_exe = "swiftformat" }
+shellcheck = "latest"
 swiftlint = "latest"
+swiftformat = { version = "latest", no_app = "true", rename_exe = "swiftformat" }

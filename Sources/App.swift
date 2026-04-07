@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @main
-struct IconSwapApp: App {
+struct MacoverApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
     var body: some Scene {
@@ -25,7 +25,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "paintbrush.fill", accessibilityDescription: "IconSwap")
+            button.image = NSImage(systemSymbolName: "paintbrush.fill", accessibilityDescription: "Macover")
             button.action = #selector(statusItemClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.target = self
@@ -149,7 +149,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var displayName: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ??
             Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ??
-            "IconSwap"
+            "Macover"
     }
 
     @objc private func openSourceCode() {
