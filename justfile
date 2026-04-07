@@ -3,14 +3,9 @@ set dotenv-load := true
 set positional-arguments := true
 
 app_name := "Macover"
-version := env("VERSION", "1.0.0")
 build_dir := "build"
 app_bundle := build_dir + "/" + app_name + ".app"
 dmg_root := build_dir + "/dmg"
-dmg_name := app_name + "-" + version + ".dmg"
-dmg_path := build_dir + "/" + dmg_name
-zip_name := app_name + "-" + version + ".zip"
-zip_path := build_dir + "/" + zip_name
 vol_name := app_name
 
 default: lint fmt build
@@ -35,16 +30,26 @@ build:
 
 dmg: build
     @echo "Packaging DMG..."
-    rm -rf "{{ dmg_root }}" "{{ dmg_path }}"
-    mkdir -p "{{ dmg_root }}"
-    cp -R "{{ app_bundle }}" "{{ dmg_root }}/"
-    ln -s /Applications "{{ dmg_root }}/Applications"
-    hdiutil create -volname "{{ vol_name }}" -srcfolder "{{ dmg_root }}" -ov -format UDZO "{{ dmg_path }}"
+    version="${VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)}"; dmg_path="{{ build_dir }}/{{ app_name }}-$${version}.dmg"; rm -rf "{{ dmg_root }}" "$$dmg_path"; mkdir -p "{{ dmg_root }}"; cp -R "{{ app_bundle }}" "{{ dmg_root }}/"; ln -s /Applications "{{ dmg_root }}/Applications"; hdiutil create -volname "{{ vol_name }}" -srcfolder "{{ dmg_root }}" -ov -format UDZO "$$dmg_path"
 
 zip: build
     @echo "Packaging ZIP..."
-    rm -f "{{ zip_path }}"
-    ditto -c -k --sequesterRsrc --keepParent "{{ app_bundle }}" "{{ zip_path }}"
+    version="${VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)}"; zip_path="{{ build_dir }}/{{ app_name }}-$${version}.zip"; rm -f "$$zip_path"; ditto -c -k --sequesterRsrc --keepParent "{{ app_bundle }}" "$$zip_path"
 
-release: dmg zip
-    @echo "Release artifacts ready at {{ dmg_path }} and {{ zip_path }}"
+package: dmg zip
+    version="${VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)}"; \
+    echo "Release artifacts ready at {{ build_dir }}/{{ app_name }}-$${version}.dmg and {{ build_dir }}/{{ app_name }}-$${version}.zip"
+
+release:
+    @echo "Creating release tag..."
+    version="${VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)}"; \
+    current_branch=$$(git branch --show-current); \
+    [ "$$current_branch" = "main" ] || { echo "Switch to main before releasing. Current branch: $$current_branch"; exit 1; }; \
+    git diff --quiet && git diff --cached --quiet || { echo "Working tree must be clean before releasing."; exit 1; }; \
+    git fetch origin main --tags; \
+    git pull --ff-only origin main; \
+    tag="v$$version"; \
+    git rev-parse "$$tag" >/dev/null 2>&1 && { echo "Tag $$tag already exists."; exit 1; } || true; \
+    git tag "$$tag"; \
+    git push origin "$$tag"; \
+    echo "Pushed $$tag. GitHub Actions will build and publish the release."
