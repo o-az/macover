@@ -1,0 +1,55 @@
+{
+  "file_types": {
+    "env": [".env", ".env.*"],
+    "GitHub Actions": ["**/.github/workflows/*.yml", "**/.github/workflows/*.yaml"]
+  },
+  "hidden_files": [".DS_Store"],
+  "file_scan_exclusions": [".git", ".DS_Store"],
+  "formatter": {
+    "language_server": {
+      "name": "oxfmt"
+    }
+  },
+  "format_on_save": "on",
+  "code_actions_on_format": {
+    "source.fixAll.oxc": true,
+    "source.organizeImports.oxc": true
+  },
+  "languages": {
+    "JSON": {
+      "language_servers": ["oxfmt", "json-language-server"]
+    },
+    "JSONC": {
+      "language_servers": ["oxfmt", "json-language-server"]
+    },
+    "YAML": {
+      "language_servers": ["oxfmt"]
+    },
+    "GitHub Actions": {
+      "language_servers": ["gh-actions-language-server", "oxfmt"]
+    },
+    "Markdown": {
+      "language_servers": ["markdown-oxide", "oxfmt"]
+    },
+    "Swift": {
+      "language_servers": ["sourcekit-lsp"],
+      "formatter": {
+        "external": {
+          "command": "swiftformat",
+          "arguments": ["--stdinpath", "{buffer_path}", "-"]
+        }
+      },
+      "code_actions_on_format": {}
+    },
+    "Shell Script": {
+      "language_servers": ["bash-language-server"],
+      "formatter": "auto",
+      "code_actions_on_format": {}
+    },
+    "Just": {
+      "language_servers": ["just-lsp"],
+      "formatter": "auto",
+      "code_actions_on_format": {}
+    }
+  }
+}

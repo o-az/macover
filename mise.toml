@@ -1,5 +1,14 @@
 [tools]
+# better `make`
 just = "latest"
+# formatters
+shfmt = "latest"
+oxfmt = "latest"
+swiftformat = "latest"
+# linters
+oxlint = "latest"
 shellcheck = "latest"
 swiftlint = "latest"
-swiftformat = { version = "latest", no_app = "true", rename_exe = "swiftformat" }
+# languages
+ruby = "latest"
+swift = "latest"

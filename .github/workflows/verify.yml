@@ -1,5 +1,6 @@
-name: 'Verify'
-description: 'build, fmt, lint, and test the code'
+name: "Verify"
+
+# Runs build, fmt, lint, and test the code
 
 on:
   push:
@@ -9,25 +10,25 @@ on:
 defaults:
   run:
     shell: bash
-    
+
 env:
   ACTIONS_RUNNER_DEBUG: true
-    
+
 jobs:
   verify:
-    name: 'Verify'
-    runs-on: 'macos-26'
+    name: "Verify"
+    runs-on: "macos-26"
     steps:
-      - name: '🔑 Checkout'
+      - name: "🔑 Checkout"
         uses: actions/checkout@v6
 
-      - name: '🐭 Setup Mise'
+      - name: "🐭 Setup Mise"
         uses: jdx/mise-action@main
         with:
           cache: true
           install: true
-          log_level: 'debug'
+          log_level: "debug"
           experimental: true
 
-      - name: 'Verify'
+      - name: "Verify"
         run: just check

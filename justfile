@@ -3,12 +3,16 @@ set dotenv-load := true
 set positional-arguments := true
 
 app_name := "Macover"
-build_dir := "build"
-app_bundle := build_dir + "/" + app_name + ".app"
-dmg_root := build_dir + "/dmg"
-dmg_name := app_name + ".dmg"
-dmg_path := build_dir + "/" + dmg_name
 vol_name := app_name
+build_dir := "build"
+dmg_root := build_dir + "/dmg"
+app_bundle := build_dir + "/" + app_name + ".app"
+oxfmt_args := if env("CI", "") == "true" { ". --check" } else { ". --write" }
+oxlint_args := if env("CI", "") == "true" { ". --max-warnings=0 --format=github" } else { ". --fix-dangerously" }
+swiftformat_args := if env("CI", "") == "true" { "--lint ." } else { "." }
+shfmt_args := if env("CI", "") == "true" { "--diff ." } else { "--write ." }
+justfmt_args := if env("CI", "") == "true" { "--check --fmt --unstable" } else { "--fmt --unstable" }
+xmllint_args := if env("CI", "") == "true" { "--format Resources/Info.plist" } else { "--format Resources/Info.plist --output Resources/Info.plist" }
 
 default: lint fmt build
 
@@ -16,39 +20,44 @@ check: lint fmt
 
 fmt:
     @echo "Formatting code..."
-    swiftformat .
-    shellcheck build.sh
-    just --fmt --unstable
+    swiftformat {{ swiftformat_args }}
+    shfmt {{ shfmt_args }}
+    oxfmt {{ oxfmt_args }}
+    just {{ justfmt_args }}
+    xmllint {{ xmllint_args }}
 
 lint:
     @echo "Linting code..."
     swiftlint .
+    shellcheck build.sh
+    oxlint {{ oxlint_args }}
 
 build:
     @echo "Building project..."
     /bin/bash ./build.sh
 
-sign-app: build
-    @echo "Signing app bundle..."
-    test -n "$APPLE_DEVELOPER_ID"; or begin; echo "Set APPLE_DEVELOPER_ID to your Developer ID Application certificate name."; exit 1; end
-    codesign --force --deep --options runtime --sign "$APPLE_DEVELOPER_ID" "{{ app_bundle }}"
-
 dmg: build
     @echo "Packaging DMG..."
-    rm -rf "{{ dmg_root }}" "{{ dmg_path }}"
-    mkdir -p "{{ dmg_root }}"
-    cp -R "{{ app_bundle }}" "{{ dmg_root }}/"
-    ln -s /Applications "{{ dmg_root }}/Applications"
-    hdiutil create -volname "{{ vol_name }}" -srcfolder "{{ dmg_root }}" -ov -format UDZO "{{ dmg_path }}"
+    version="${VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)}"; dmg_path="{{ build_dir }}/{{ app_name }}-$${version}.dmg"; rm -rf "{{ dmg_root }}" "$$dmg_path"; mkdir -p "{{ dmg_root }}"; cp -R "{{ app_bundle }}" "{{ dmg_root }}/"; ln -s /Applications "{{ dmg_root }}/Applications"; hdiutil create -volname "{{ vol_name }}" -srcfolder "{{ dmg_root }}" -ov -format UDZO "$$dmg_path"
 
-notarize-dmg: dmg
-    @echo "Submitting DMG for notarization..."
-    test -n "$APPLE_NOTARY_PROFILE"; or begin; echo "Set APPLE_NOTARY_PROFILE to an xcrun notarytool keychain profile."; exit 1; end
-    xcrun notarytool submit "{{ dmg_path }}" --keychain-profile "$APPLE_NOTARY_PROFILE" --wait
+zip: build
+    @echo "Packaging ZIP..."
+    version="${VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)}"; zip_path="{{ build_dir }}/{{ app_name }}-$${version}.zip"; rm -f "$$zip_path"; ditto -c -k --sequesterRsrc --keepParent "{{ app_bundle }}" "$$zip_path"
 
-staple-dmg:
-    @echo "Stapling notarization ticket..."
-    xcrun stapler staple "{{ dmg_path }}"
+package: dmg zip
+    version="${VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)}"; \
+    echo "Release artifacts ready at {{ build_dir }}/{{ app_name }}-$${version}.dmg and {{ build_dir }}/{{ app_name }}-$${version}.zip"
 
-release: sign-app dmg notarize-dmg staple-dmg
-    @echo "Release DMG ready at {{ dmg_path }}"
+release:
+    @echo "Creating release tag..."
+    version="${VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)}"; \
+    current_branch=$$(git branch --show-current); \
+    [ "$$current_branch" = "main" ] || { echo "Switch to main before releasing. Current branch: $$current_branch"; exit 1; }; \
+    git diff --quiet && git diff --cached --quiet || { echo "Working tree must be clean before releasing."; exit 1; }; \
+    git fetch origin main --tags; \
+    git pull --ff-only origin main; \
+    tag="v$$version"; \
+    if git rev-parse "refs/tags/$$tag" >/dev/null 2>&1; then echo "Tag $$tag already exists."; exit 1; fi; \
+    git tag "$$tag"; \
+    git push origin "$$tag"; \
+    echo "Pushed $$tag. GitHub Actions will build and publish the release."
