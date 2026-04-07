@@ -2,7 +2,7 @@
   <h1>Macover</h1>
   <p>Easily switch your macOS Apps icons.</p>
 
-  <img alt="Demo Menu" align="center" src="https://raw.githubusercontent.com/o-az/macover/refs/heads/o-az/main/.github/assets/demo-menu.png" />
+  <img alt="Demo Menu" align="center" src="https://raw.githubusercontent.com/o-az/macover/refs/heads/main/.github/assets/demo-menu.png" />
 </div>
 
 ## Download
