@@ -17,9 +17,9 @@ APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 APP_BUNDLE_ABS="$PWD/$APP_BUNDLE"
 
 link_text() {
-    local target="$1"
-    local label="$2"
-    printf '%b%s%b%s%b' "$OSC8_PREFIX" "$target" "$OSC8_SUFFIX" "$label" "$OSC8_END"
+  local target="$1"
+  local label="$2"
+  printf '%b%s%b%s%b' "$OSC8_PREFIX" "$target" "$OSC8_SUFFIX" "$label" "$OSC8_END"
 }
 
 echo "🔨 Building $APP_NAME..."
@@ -29,15 +29,15 @@ mkdir -p "$BUILD_DIR"
 # Compile main app
 echo "  Compiling $APP_NAME..."
 swiftc \
-    -swift-version 6 \
-    -target arm64-apple-macosx14.0 \
-    -parse-as-library \
-    -o "$BUILD_DIR/$APP_NAME" \
-    Sources/*.swift \
-    -framework AppKit \
-    -framework SwiftUI \
-    -framework UniformTypeIdentifiers \
-    -O
+  -swift-version 6 \
+  -target arm64-apple-macosx14.0 \
+  -parse-as-library \
+  -o "$BUILD_DIR/$APP_NAME" \
+  Sources/*.swift \
+  -framework AppKit \
+  -framework SwiftUI \
+  -framework UniformTypeIdentifiers \
+  -O
 
 # Create app bundle
 rm -rf "$APP_BUNDLE"

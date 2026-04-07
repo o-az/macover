@@ -17,7 +17,7 @@ check: lint fmt
 fmt:
     @echo "Formatting code..."
     swiftformat .
-    shfmt .
+    shfmt --write .
     oxfmt {{ oxfmt_args }}
     just --fmt --unstable
 
