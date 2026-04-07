@@ -1,12 +1,8 @@
-<div align="center">
-  
+<div align="center" style="text-align: center;">
   <h1>Macover</h1>
-  
   <p>Easily switch your macOS Apps icons.</p>
 
-  <img src="/.github/assets/demo-menu.png" alt="Demo Menu" />
-
-  <img src="/.github/assets/demo-slack.png" alt="Demo Slack icon" />
+  <img src="/.github/assets/demo-menu.png" alt="Demo Menu" align="center" />
 </div>
 
 ---
