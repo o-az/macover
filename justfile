@@ -12,6 +12,7 @@ oxlint_args := if env("CI", "") == "true" { ". --max-warnings=0 --format=github"
 swiftformat_args := if env("CI", "") == "true" { "--lint ." } else { "." }
 shfmt_args := if env("CI", "") == "true" { "--diff ." } else { "--write ." }
 justfmt_args := if env("CI", "") == "true" { "--check --fmt --unstable" } else { "--fmt --unstable" }
+xmllint_args := if env("CI", "") == "true" { "--format Resources/Info.plist" } else { "--format Resources/Info.plist --output Resources/Info.plist" }
 
 default: lint fmt build
 
@@ -23,6 +24,7 @@ fmt:
     shfmt {{ shfmt_args }}
     oxfmt {{ oxfmt_args }}
     just {{ justfmt_args }}
+    xmllint {{ xmllint_args }}
 
 lint:
     @echo "Linting code..."
