@@ -51,7 +51,7 @@ release:
     git fetch origin main --tags; \
     git pull --ff-only origin main; \
     tag="v$$version"; \
-    git rev-parse "$$tag" >/dev/null 2>&1 && { echo "Tag $$tag already exists."; exit 1; } || true; \
+    git rev-parse "refs/tags/$$tag" >/dev/null 2>&1 && { echo "Tag $$tag already exists."; exit 1; } || true; \
     git tag "$$tag"; \
     git push origin "$$tag"; \
     echo "Pushed $$tag. GitHub Actions will build and publish the release."
