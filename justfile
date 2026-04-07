@@ -9,6 +9,9 @@ dmg_root := build_dir + "/dmg"
 app_bundle := build_dir + "/" + app_name + ".app"
 oxfmt_args := if env("CI", "") == "true" { ". --check" } else { ". --write" }
 oxlint_args := if env("CI", "") == "true" { ". --max-warnings=0 --format=github" } else { ". --fix-dangerously" }
+swiftformat_args := if env("CI", "") == "true" { "--lint ." } else { "." }
+shfmt_args := if env("CI", "") == "true" { "--diff ." } else { "--write ." }
+justfmt_args := if env("CI", "") == "true" { "--check --fmt --unstable" } else { "--fmt --unstable" }
 
 default: lint fmt build
 
@@ -16,10 +19,10 @@ check: lint fmt
 
 fmt:
     @echo "Formatting code..."
-    swiftformat .
-    shfmt --write .
+    swiftformat {{ swiftformat_args }}
+    shfmt {{ shfmt_args }}
     oxfmt {{ oxfmt_args }}
-    just --fmt --unstable
+    just {{ justfmt_args }}
 
 lint:
     @echo "Linting code..."
@@ -52,7 +55,7 @@ release:
     git fetch origin main --tags; \
     git pull --ff-only origin main; \
     tag="v$$version"; \
-    git rev-parse "refs/tags/$$tag" >/dev/null 2>&1 && { echo "Tag $$tag already exists."; exit 1; } || true; \
+    if git rev-parse "refs/tags/$$tag" >/dev/null 2>&1; then echo "Tag $$tag already exists."; exit 1; fi; \
     git tag "$$tag"; \
     git push origin "$$tag"; \
     echo "Pushed $$tag. GitHub Actions will build and publish the release."
