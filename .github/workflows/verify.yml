@@ -1,6 +1,6 @@
 name: "Verify"
 
-# build, fmt, lint, and test the code
+# Runs build, fmt, lint, and test the code
 
 on:
   push:

@@ -1,6 +1,6 @@
 name: "Release"
 
-# release a new version of the app as `.dmg` and `.zip` assets on GitHub Releases
+# Release a new version of the app as `.dmg` and `.zip` assets on GitHub Releases
 
 on:
   push:
